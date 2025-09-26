@@ -1,0 +1,70 @@
+# Types
+type User {
+    id: ID!
+    username: String!
+    email: String!
+    password: String!
+    categories: [Category!]!
+}
+
+type Product {
+    id: ID!
+    name: String!
+    price: Float!
+    description: String
+    images: String
+    category: Category!
+}
+
+type Category {
+    id: ID!
+    name: String!
+    description: String
+    user: User!
+    products: [Product!]!
+}
+
+# Input types for mutations
+input UserInput {
+    username: String!
+    email: String!
+    password: String!
+}
+
+input ProductInput {
+    name: String!
+    price: Float!
+    description: String
+    images: String
+    categoryId: ID!
+}
+
+input CategoryInput {
+    name: String!
+    description: String
+    userId: ID!
+}
+
+# Queries
+type Query {
+    getAllUsers: [User!]!
+    getUserById(id: ID!): User!
+    getAllProductsSortedByPrice: [Product!]!
+    getProductsByCategory(categoryId: ID!): [Product!]!
+    getAllCategories: [Category!]!
+    getCategoryById(id: ID!): Category!
+    getCategoriesByUser(userId: ID!): [Category!]!
+}
+
+# Mutations
+type Mutation {
+    createUser(input: UserInput!): User!
+    updateUser(id: ID!, input: UserInput!): User!
+    deleteUser(id: ID!): Boolean!
+    createProduct(input: ProductInput!): Product!
+    updateProduct(id: ID!, input: ProductInput!): Product!
+    deleteProduct(id: ID!): Boolean!
+    createCategory(input: CategoryInput!): Category!
+    updateCategory(id: ID!, input: CategoryInput!): Category!
+    deleteCategory(id: ID!): Boolean!
+}

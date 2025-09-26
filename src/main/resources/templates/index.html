@@ -1,0 +1,216 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Quản Lý Sản Phẩm và Danh Mục</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        function fetchGraphQL(query, variables) {
+            return $.ajax({
+                url: '/graphql',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ query: query, variables: variables }),
+                success: function(response) {
+                    if (response.errors) {
+                        console.error(response.errors);
+                        alert('Lỗi: ' + response.errors[0].message);
+                    } else {
+                        return response.data;
+                    }
+                },
+                error: function(err) {
+                    console.error(err);
+                    alert('Lỗi kết nối GraphQL');
+                }
+            });
+        }
+
+        function displayProductsSortedByPrice() {
+            const query = `
+                query {
+                    getAllProductsSortedByPrice {
+                        id
+                        name
+                        price
+                        description
+                    }
+                }
+            `;
+            fetchGraphQL(query).done(function(data) {
+                let html = '<ul>';
+                data.getAllProductsSortedByPrice.forEach(product => {
+                    html += `<li>${product.name} - ${product.price} VND</li>`;
+                });
+                html += '</ul>';
+                $('#productList').html(html);
+            });
+        }
+
+        function displayProductsByCategory(categoryId) {
+            const query = `
+                query($categoryId: ID!) {
+                    getProductsByCategory(categoryId: $categoryId) {
+                        id
+                        name
+                        price
+                        description
+                    }
+                }
+            `;
+            fetchGraphQL(query, { categoryId: categoryId }).done(function(data) {
+                let html = '<ul>';
+                data.getProductsByCategory.forEach(product => {
+                    html += `<li>${product.name} - ${product.price} VND</li>`;
+                });
+                html += '</ul>';
+                $('#productList').html(html);
+            });
+        }
+
+        // Chức năng CRUD User (ví dụ create)
+        function createUser() {
+            const input = {
+                username: $('#userUsername').val(),
+                email: $('#userEmail').val(),
+                password: $('#userPassword').val()
+            };
+            const mutation = `
+                mutation($input: UserInput!) {
+                    createUser(input: $input) {
+                        id
+                        username
+                        email
+                    }
+                }
+            `;
+            fetchGraphQL(mutation, { input }).done(function(data) {
+                alert('User created: ' + data.createUser.username);
+                // Update list if needed
+            });
+        }
+
+        // Tương tự cho updateUser, deleteUser, getAllUsers, etc.
+
+        // Chức năng CRUD Product
+        function createProduct() {
+            const input = {
+                name: $('#productName').val(),
+                price: parseFloat($('#productPrice').val()),
+                description: $('#productDescription').val(),
+                images: $('#productImages').val(),
+                categoryId: parseInt($('#productCategoryId').val())
+            };
+            const mutation = `
+                mutation($input: ProductInput!) {
+                    createProduct(input: $input) {
+                        id
+                        name
+                        price
+                    }
+                }
+            `;
+            fetchGraphQL(mutation, { input }).done(function(data) {
+                alert('Product created: ' + data.createProduct.name);
+            });
+        }
+
+        // Tương tự cho updateProduct, deleteProduct
+
+        // Chức năng CRUD Category
+        function createCategory() {
+            const input = {
+                name: $('#categoryName').val(),
+                description: $('#categoryDescription').val(),
+                userId: parseInt($('#categoryUserId').val())
+            };
+            const mutation = `
+                mutation($input: CategoryInput!) {
+                    createCategory(input: $input) {
+                        id
+                        name
+                    }
+                }
+            `;
+            fetchGraphQL(mutation, { input }).done(function(data) {
+                alert('Category created: ' + data.createCategory.name);
+            });
+        }
+
+        // Tương tự cho updateCategory, deleteCategory
+    </script>
+</head>
+<body>
+    <h1>Quản Lý</h1>
+
+    <h2>Hiển thị sản phẩm theo giá tăng dần</h2>
+    <button onclick="displayProductsSortedByPrice()">Tải</button>
+
+    <h2>Hiển thị sản phẩm theo danh mục</h2>
+    <input type="number" id="categoryId" placeholder="Category ID">
+    <button onclick="displayProductsByCategory($('#categoryId').val())">Tải</button>
+
+    <div id="productList"></div>
+
+    <h2>Tạo User</h2>
+    <input id="userUsername" placeholder="Username">
+    <input id="userEmail" placeholder="Email">
+    <input id="userPassword" placeholder="Password">
+    <button onclick="createUser()">Tạo</button>
+
+    <h2>Tạo Product</h2>
+    <input id="productName" placeholder="Name">
+    <input id="productPrice" placeholder="Price" type="number">
+    <input id="productDescription" placeholder="Description">
+    <input id="productImages" placeholder="Images">
+    <input id="productCategoryId" placeholder="Category ID" type="number">
+    <button onclick="createProduct()">Tạo</button>
+
+    <h2>Tạo Category</h2>
+    <input id="categoryName" placeholder="Name">
+    <input id="categoryDescription" placeholder="Description">
+    <input id="categoryUserId" placeholder="User ID" type="number">
+    <button onclick="createCategory()">Tạo</button>
+
+    <!-- Thêm form cho update/delete tương tự, sử dụng ID để update/delete -->
+</body>
+</html>
